@@ -49,9 +49,9 @@ function animar() {
 }
 animar();
 
+
 function dibujar() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
     aristas.forEach(a => dibujarArista(a));
     nodos.forEach(n => dibujarNodo(n));
 }
@@ -172,14 +172,15 @@ function dibujarNodo(n) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    if (n.distPantalla !== undefined && n.distPantalla !== Infinity && n.distPantalla !== -Infinity) {
+
+    if (n.dist !== undefined && n.dist !== Infinity && n.dist !== -Infinity) {
         ctx.fillStyle = esSeleccionado ? "#ffffff" : "#d9825b";
         ctx.font = "bold 14px Arial";
         ctx.fillText(n.nombre, 0, -8);
         
         ctx.fillStyle = esSeleccionado ? "#ffe6d5" : "#666666";
         ctx.font = "bold 12px Arial";
-        ctx.fillText(n.distPantalla, 0, 10);
+        ctx.fillText("D:" + n.dist, 0, 10);
     } else {
         ctx.fillStyle = esSeleccionado ? "#ffffff" : "#d9825b";
         ctx.font = "bold 15px Arial";
@@ -283,13 +284,40 @@ canvas.onclick = (e) => {
 
 function limpiarResultados() {
     nodos.forEach(n => { 
-        n.distMatematica = undefined; 
-        n.distPantalla = undefined; 
+        n.dist = undefined; 
         n.prev = null; 
         n.visitado = false; 
     });
     aristas.forEach(a => { a.enSolucion = false; a.evaluando = false; });
     document.getElementById("btn-explicar").disabled = true;
+}
+
+
+function tieneCiclos() {
+    let visitando = new Set();
+    let visitados = new Set();
+
+    function dfs(nodo) {
+        if (visitando.has(nodo.id)) return true;
+        if (visitados.has(nodo.id)) return false;
+
+        visitando.add(nodo.id);
+        let vecinos = aristas.filter(a => a.desde === nodo).map(a => a.hasta);
+        for (let v of vecinos) {
+            if (dfs(v)) return true;
+        }
+
+        visitando.delete(nodo.id);
+        visitados.add(nodo.id);
+        return false;
+    }
+
+    for (let n of nodos) {
+        if (!visitados.has(n.id)) {
+            if (dfs(n)) return true;
+        }
+    }
+    return false;
 }
 
 
@@ -301,6 +329,7 @@ function abrirModalDijkstra(tipo) {
     document.getElementById("dijkstra-origen").value = "";
     document.getElementById("dijkstra-destino").value = "";
     document.getElementById("modal-error-dijkstra").textContent = "";
+    document.getElementById("modal-error-dijkstra").style.display = "none";
     document.getElementById("modal-dijkstra").classList.add("active");
 }
 
@@ -313,12 +342,26 @@ async function confirmarDijkstra() {
     const nomDest = document.getElementById("dijkstra-destino").value.trim();
     const errEl = document.getElementById("modal-error-dijkstra");
 
-    if (!nomOrig || !nomDest) { errEl.textContent = "Llena ambos campos."; return; }
+    if (!nomOrig || !nomDest) { 
+        errEl.textContent = "Llena ambos campos."; 
+        errEl.style.display = "block";
+        return; 
+    }
 
     let origen = nodos.find(n => n.nombre.toLowerCase() === nomOrig.toLowerCase());
     let destino = nodos.find(n => n.nombre.toLowerCase() === nomDest.toLowerCase());
 
-    if (!origen || !destino) { errEl.textContent = "Nodos no encontrados en el grafo."; return; }
+    if (!origen || !destino) { 
+        errEl.textContent = "Nodos no encontrados en el grafo."; 
+        errEl.style.display = "block";
+        return; 
+    }
+
+    if (ultimoTipo === 'max' && tieneCiclos()) {
+        errEl.textContent = "Error matemático: El grafo contiene ciclos. La ruta máxima sería infinita.";
+        errEl.style.display = "block";
+        return; 
+    }
 
     cerrarModalDijkstra();
     await procesarDijkstra(origen, destino, ultimoTipo, false);
@@ -329,49 +372,40 @@ async function procesarDijkstra(origen, destino, tipo, animar) {
     ultimoDestino = destino;
     limpiarResultados();
     
-
-    nodos.forEach(n => { n.distMatematica = Infinity; });
+    nodos.forEach(n => { n.dist = tipo === 'min' ? Infinity : -Infinity; });
     
-    origen.distMatematica = 0;
-    origen.distPantalla = 0;
-    let unvisited = [...nodos];
+    origen.dist = 0;
+    
+    let queue = [origen]; 
 
-    while(unvisited.length > 0) {
-
-        unvisited.sort((a, b) => a.distMatematica - b.distMatematica);
-        let u = unvisited.shift();
-
-        if (u.distMatematica === Infinity) break;
-        
-
-        u.visitado = true;
-
-        
-        if (tipo === 'min' && u === destino) break; 
+    while(queue.length > 0) {
+        queue.sort((a, b) => tipo === 'min' ? a.dist - b.dist : b.dist - a.dist);
+        let u = queue.shift();
 
         let aristasVecinas = aristas.filter(a => a.desde === u);
 
         for (let a of aristasVecinas) {
             let v = a.hasta;
 
-            
-            if (v.visitado) continue;
-
             if (animar) { a.evaluando = true; await sleep(800); }
 
-            let pesoInterno = tipo === 'max' ? -a.peso : a.peso;
-            let alt = u.distMatematica + pesoInterno;
+            
+            let alt = u.dist + a.peso;
+            let actualiza = tipo === 'min' ? (alt < v.dist) : (alt > v.dist);
 
-            if (alt < v.distMatematica) {
-                v.distMatematica = alt;
-                v.distPantalla = tipo === 'max' ? -alt : alt; 
+            if (actualiza) {
+                v.dist = alt;
                 v.prev = { nodo: u, arista: a };
+
+                
+                if (!queue.includes(v)) {
+                    queue.push(v);
+                }
             }
 
             if (animar) { a.evaluando = false; await sleep(200); }
         }
     }
-
 
     let pathPeso = 0;
     let curr = destino;
@@ -380,7 +414,6 @@ async function procesarDijkstra(origen, destino, tipo, animar) {
 
     while(curr && curr.prev) {
         contadorSeguridad++;
-
         if(contadorSeguridad > nodos.length) {
             rutaValida = false; 
             break; 
@@ -397,7 +430,7 @@ async function procesarDijkstra(origen, destino, tipo, animar) {
         abrirModal(`Dijkstra (${tipo === 'min' ? 'Mín' : 'Máx'}) Finalizado`, null, "text", false);
         const errEl = document.getElementById("modal-error");
         
-        if (destino.distPantalla === undefined || !rutaValida) {
+        if (destino.dist === undefined || destino.dist === Infinity || destino.dist === -Infinity || !rutaValida) {
             errEl.textContent = "No existe una ruta directa válida.";
         } else {
             errEl.textContent = "Distancia Total: " + pathPeso; 
@@ -411,12 +444,10 @@ function prepararExplicacion() {
     if (ultimoOrigen && ultimoDestino) procesarDijkstra(ultimoOrigen, ultimoDestino, ultimoTipo, true); 
 }
 
-// --- EXPORTAR / IMPORTAR ---
 function exportarGrafo() {
     abrirModal("Nombre del archivo", (nombre) => {
         if (!nombre) return;
         
-        // EXPORTACIÓN LIMPIA: Solo guardamos la estructura base, sin las respuestas de Dijkstra
         const grafoBase = {
             nodos: nodos.map(n => ({ 
                 id: n.id, 
@@ -452,6 +483,7 @@ function importarGrafo(event) {
             ultimoOrigen = null;
             ultimoDestino = null;
             document.getElementById("btn-explicar").disabled = true;
+            
             nodos = data.nodos.map(n => ({ 
                 id: n.id, 
                 x: n.x, 
@@ -517,4 +549,4 @@ function cambiarModo(m, b) {
     document.querySelectorAll(".modo-btn").forEach(btn => btn.classList.remove("activo"));
     b.classList.add("activo");
 }
-function limpiarGrafo() { nodos = []; aristas = []; document.getElementById("btn-explicar").disabled = true; }
+function limpiarGrafo() { nodos = []; aristas = []; document.getElementById("btn-explicar").disabled = true; dibujar(); }
