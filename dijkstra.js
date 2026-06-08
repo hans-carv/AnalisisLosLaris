@@ -20,7 +20,6 @@ let tiempoAnimacion = 0;
 const COLOR_SOLUCION = "#e99897"; 
 const COLOR_EVALUANDO = "#abcbd3"; 
 
-
 function generarColor() {
     const colores = ["#c8c29e", "#e99897", "#abcbd3", "#ffc98d", "#e1d3b6", "#c0a290", "#ffb284", "#2a9d8f", "#ff9f1c"];
     return colores[Math.floor(Math.random() * colores.length)];
@@ -35,7 +34,6 @@ function oscurecerHex(hex, factor) {
     return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-
 function animar() {
     offsetLinea -= 0.5;
     tiempoAnimacion += 0.08;
@@ -48,7 +46,6 @@ function animar() {
     requestAnimationFrame(animar);
 }
 animar();
-
 
 function dibujar() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -172,7 +169,6 @@ function dibujarNodo(n) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-
     if (n.dist !== undefined && n.dist !== Infinity && n.dist !== -Infinity) {
         ctx.fillStyle = esSeleccionado ? "#ffffff" : "#d9825b";
         ctx.font = "bold 14px Arial";
@@ -186,10 +182,8 @@ function dibujarNodo(n) {
         ctx.font = "bold 15px Arial";
         ctx.fillText(n.nombre, 0, 0);
     }
-
     ctx.restore();
 }
-
 
 function obtenerNodo(x, y) {
     return nodos.find(n => Math.hypot(n.x - x, n.y - y) <= radio);
@@ -223,7 +217,6 @@ function obtenerArista(x, y) {
     }
     return null;
 }
-
 
 canvas.onmousedown = (e) => {
     const x = e.offsetX, y = e.offsetY;
@@ -265,7 +258,9 @@ canvas.onclick = (e) => {
             
             abrirModal("Peso de la Arista", (val) => {
                 let p = parseFloat(val);
-                if (!isNaN(p)) aristas.push({ desde: nodoSeleccionado, hasta: nodo, peso: p, dirigida: true, enSolucion: false, evaluando: false, color: generarColor() });
+                if (!isNaN(p)) {
+                    aristas.push({ desde: nodoSeleccionado, hasta: nodo, peso: p, dirigida: true, enSolucion: false, evaluando: false, color: generarColor() });
+                }
                 nodoSeleccionado = null;
             }, "number", true);
         } else {
@@ -273,7 +268,12 @@ canvas.onclick = (e) => {
         }
     } else if (modo === "editar") {
         if (nodo) abrirModal("Editar Nombre", (v) => { if (v) nodo.nombre = v; }, "text", true);
-        else if (arista) abrirModal("Editar Peso", (v) => { let p = parseFloat(v); if (!isNaN(p)) arista.peso = p; }, "number", true);
+        else if (arista) {
+            abrirModal("Editar Peso", (v) => { 
+                let p = parseFloat(v); 
+                if (!isNaN(p)) arista.peso = p; 
+            }, "number", true);
+        }
     } else if (modo === "borrar") {
         if (nodo) {
             nodos = nodos.filter(n => n !== nodo);
@@ -291,7 +291,6 @@ function limpiarResultados() {
     aristas.forEach(a => { a.enSolucion = false; a.evaluando = false; });
     document.getElementById("btn-explicar").disabled = true;
 }
-
 
 function tieneCiclos() {
     let visitando = new Set();
@@ -320,11 +319,17 @@ function tieneCiclos() {
     return false;
 }
 
-
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 function abrirModalDijkstra(tipo) {
     if (nodos.length < 2) return;
+    let tienePositivos = aristas.some(a => a.peso > 0);
+    let tieneNegativos = aristas.some(a => a.peso < 0);
+    
+    if (tienePositivos && tieneNegativos) {
+        abrirModalSignos(tipo);
+        return;
+    }
     ultimoTipo = tipo;
     document.getElementById("dijkstra-origen").value = "";
     document.getElementById("dijkstra-destino").value = "";
@@ -332,6 +337,39 @@ function abrirModalDijkstra(tipo) {
     document.getElementById("modal-error-dijkstra").style.display = "none";
     document.getElementById("modal-dijkstra").classList.add("active");
 }
+
+function abrirModalSignos(tipo) {
+    document.getElementById("modal-title").textContent = "Signos Mezclados";
+    const input = document.getElementById("modal-input");
+    const errEl = document.getElementById("modal-error");
+    const btnAceptar = document.querySelector("#modal .aceptar");
+    const btnCancelar = document.querySelector("#modal .cancelar");
+
+    input.style.display = "none";
+    errEl.textContent = "El grafo contiene una mezcla de números positivos y negativos. ¿A que signo deseas convertir los pesos de las aristas para continuar?";
+    errEl.style.display = "block";
+    errEl.style.color = "#555";
+
+    btnAceptar.textContent = "Positivos";
+    btnAceptar.onclick = () => convertirSignos(1, tipo);
+    
+    btnCancelar.textContent = "Negativos";
+    btnCancelar.onclick = () => convertirSignos(-1, tipo);
+
+    document.getElementById("modal").classList.add("active");
+}
+
+function convertirSignos(factor, tipo) {
+    aristas.forEach(a => {
+        a.peso = factor === 1 ? Math.abs(a.peso) : -Math.abs(a.peso);
+    });
+    
+    dibujar();
+    cerrarModal();
+    setTimeout(() => abrirModalDijkstra(tipo), 300);
+}
+
+
 
 function cerrarModalDijkstra() {
     document.getElementById("modal-dijkstra").classList.remove("active");
@@ -388,7 +426,6 @@ async function procesarDijkstra(origen, destino, tipo, animar) {
             let v = a.hasta;
 
             if (animar) { a.evaluando = true; await sleep(800); }
-
             
             let alt = u.dist + a.peso;
             let actualiza = tipo === 'min' ? (alt < v.dist) : (alt > v.dist);
@@ -396,7 +433,6 @@ async function procesarDijkstra(origen, destino, tipo, animar) {
             if (actualiza) {
                 v.dist = alt;
                 v.prev = { nodo: u, arista: a };
-
                 
                 if (!queue.includes(v)) {
                     queue.push(v);
@@ -513,11 +549,18 @@ function importarGrafo(event) {
 }
 
 let modalCb = null;
+
 function abrirModal(tit, cb, tipo = "text", mostrarInput = true) {
     document.getElementById("modal-title").textContent = tit;
     const input = document.getElementById("modal-input");
     const errEl = document.getElementById("modal-error");
     const btnAceptar = document.querySelector("#modal .aceptar");
+    const btnCancelar = document.querySelector("#modal .cancelar");
+
+    btnAceptar.textContent = "Aceptar";
+    btnAceptar.onclick = confirmarModal;
+    btnCancelar.textContent = "Cancelar";
+    btnCancelar.onclick = cerrarModal;
 
     input.value = ""; input.type = tipo; errEl.textContent = ""; errEl.style.color = ""; errEl.style.display = "none";
     input.style.display = mostrarInput ? "block" : "none";
@@ -544,9 +587,11 @@ function confirmarModal() {
 
 function abrirHelp() { document.getElementById("help-modal").classList.add("active"); }
 function cerrarHelp() { document.getElementById("help-modal").classList.remove("active"); }
+
 function cambiarModo(m, b) {
     modo = m; nodoSeleccionado = null;
     document.querySelectorAll(".modo-btn").forEach(btn => btn.classList.remove("activo"));
     b.classList.add("activo");
 }
+
 function limpiarGrafo() { nodos = []; aristas = []; document.getElementById("btn-explicar").disabled = true; dibujar(); }

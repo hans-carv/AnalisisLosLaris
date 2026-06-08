@@ -39,8 +39,8 @@
 
     <div class="botonesuwu">
         <button onclick="limpiarGrafo()">Limpiar Lienzo</button>
-        <button onclick="abrirModalDijkstra('min')">Minimizar Ruta</button>
-        <button onclick="abrirModalDijkstra('max')">Maximizar Ruta</button>
+        <button onclick="abrirModalDijkstra('min')">Minimizar</button>
+        <button onclick="abrirModalDijkstra('max')">Maximizar</button>
         <button id="btn-explicar" onclick="prepararExplicacion()" disabled>Explicar Paso a Paso</button>
         <button onclick="exportarGrafo()">Exportar JSON</button>
         <button onclick="document.getElementById('import-json').click()">Importar JSON</button>
@@ -88,9 +88,18 @@
             <br>
             <p><strong>Dibuja: </strong> Crea tu grafo, todas las aristas seran siempre dirigidas.</p>
             <br>
+            <br>
+            <p><strong>Aristas: </strong>La aplicacion resuelve valores positivos y negativos simpre y cuando estos valores no se encuentren mezclados</p>
+            <br>
             <p><strong>Min/Max:</strong> Escribe tu Origen y Destino en la ventana. El sistema calculará la mejor ruta respetando el sentido de las flechas.</p>
             <br>
-            <p><strong>Explicar:</strong> Muestra cómo se evalua cada ruta, actualizando la distancia acumulada adentro de cada nodo.</p>
+            <p><strong>Valores mezclados:</strong>Si hubieran valores mezclados al momento de presionar "maximizar" o "minimizar" pedira que elijas volver todos los valores a positivos o a negativos.</p>
+            <br>
+            <p><strong>Positivos:</strong>Transformara todos los pesos de las aristas a valores positivos.</p>
+            <br>
+            <p><strong>Negativos:</strong>Transformara todos los pesos de las aristas a valores negativos.</p>
+            <br>
+            <p><strong>Explicar:</strong> Muestra como se evalua cada ruta, actualizando la distancia acumulada adentro de cada nodo.</p>
             <br>
             <div class="modal-buttons">
                 <button class="modal-btn aceptar" onclick="cerrarHelp()" style="width: 100%;">Entendido</button>
